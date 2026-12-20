@@ -1,0 +1,18 @@
+{
+  "study_id": "PVFT-SWKV-DECAY-A4-SIMPLEX-RANK-A5-01",
+  "version": "1.0",
+  "frozen_utc": "2026-12-20T22:25:00Z",
+  "certifies_zero_unknowns": false,
+  "attack_vectors": ["A4", "A5", "A9"],
+  "objective": "Triple Blackwell PRO 6000 attack-surface verification: (Part A, A4) compare uniform sliding-window exposure min(W, L-j) against exact exponential recency-decay kernel integration sum_{t=j}^{min(L-1,j+W-1)} exp(-(t-j)/tau) for tau in {32,64,128,256,512,inf} on Gemma-4-E4B-it (25% KV, 12 FineWeb-Edu docs L=1536+128); (Part B, A5) stress convex simplex routing (sum w_k = 1) on Qwen3.5-4B across adapter ranks r in {1,2,4,8,16} and K in {1,2,4,8,12} to find if high-rank SwiGLU non-convexity breaks simplex conservation; (Part C, A9) test 5:1 sliding-window Gemma-4-E4B <-> hybrid GatedDeltaNet Qwen3.5-4B 2.125 KB k=64 local-tangent O(k) Procrustes zero-shot teleport across 12 unseen global authors.",
+  "models": [
+    {"key": "gemma4_e4b", "model_id": "google/gemma-4-E4B-it", "arch": "5to1_sliding_window_W512"},
+    {"key": "qwen35_4b", "model_id": "Qwen/Qwen3.5-4B", "arch": "hybrid_gated_deltanet"}
+  ],
+  "gates": {
+    "SA1_a4_decay_kernel_vs_uniform_minW": "Measure exact 25%-KV held-out NLL across tau in {32,64,128,256,512,inf}; PASS if uniform min(W, L-j) is within 0.02 nats of best finite-tau kernel (FLOP honestly identifies finite-tau sharpening required by A4)",
+    "SA2_a5_simplex_holds_through_high_rank": "Under simplex routing w_k=1/K, held-out NLL stays strictly better than frozen base across all K in {1,2,4,8,12} up to rank r=16 (FLOP honestly locates the exact rank r* where SwiGLU non-convexity breaks A5)",
+    "SA3_a9_gemma4_sliding_to_qwen35_tangent_teleport": "At k=64 (2.125 KB INT4 core) calibrated on 15 disjoint authors, Gemma-4-E4B <-> Qwen3.5-4B zero-shot 12-author teleport achieves >= 9/12 (75%) in BOTH directions with <= 1 author INT4 drop"
+  },
+  "seed": 20261220
+}

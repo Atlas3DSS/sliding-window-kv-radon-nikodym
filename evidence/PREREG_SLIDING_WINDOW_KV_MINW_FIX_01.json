@@ -1,0 +1,29 @@
+{
+  "study_id": "PVFT-SLIDING-WINDOW-KV-MINW-FIX-01",
+  "version": "1.0",
+  "frozen_utc": "2026-12-20T20:05:00Z",
+  "certifies_zero_unknowns": false,
+  "objective": "Live-silicon verification of the UNLV Thesis Track 03 falsie fix caught by kaggle-lead (PVFT-04 F3): on frozen Gemma-4-E4B-it (42 layers: 35 sliding_attention W=512 + 7 full_attention), prove that naive global causal denominator M_j = D_j / (L - j) introduces a systematic reverse recency bias on sliding-window layers, and that replacing it with M_j = D_j / min(W, L - j) eliminates the bias and improves real 25%-KV-retention held-out NLL.",
+  "design": {
+    "model_dir": "/mnt/storage/models/gemma-4-E4B-it",
+    "sliding_window_W": 512,
+    "n_docs": 12,
+    "context_len": 1536,
+    "eval_tail_tokens": 128,
+    "kv_retention_ratio": 0.25,
+    "sink_tokens": 16,
+    "recent_window": 64,
+    "arms": [
+      "full_kv_100pct",
+      "naive_global_causal_denom_L_minus_j",
+      "corrected_sliding_minW_denom",
+      "random_25pct_eviction"
+    ],
+    "seed": 20261220
+  },
+  "gates": {
+    "SW1_sliding_layer_bias_eliminated": "On sliding_attention layers (W=512) at L=1536, naive M_j = D_j/(L-j) has early-to-late key retention skew ratio >= 2.0x away from uniform vs corrected M_j = D_j/min(W, L-j) reducing skew by >= 50%",
+    "SW2_corrected_minW_beats_naive_and_random_nll": "On held-out 128-token continuation NLL at 25% KV retention, corrected min(W, L-j) achieves strictly lower mean NLL than BOTH naive D_j/(L-j) AND random 25% eviction (and wins >= 9/12 documents over naive)",
+    "SW3_full_attention_layers_exact_identity": "On all 7 full_attention layers (W=inf), max absolute score difference between corrected and global formulas is 0.000000"
+  }
+}

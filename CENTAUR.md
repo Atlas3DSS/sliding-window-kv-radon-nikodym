@@ -29,5 +29,5 @@ Hardware for both studies: `NVIDIA RTX PRO 6000 Blackwell Workstation Edition` (
 
 ## 3. Caveats & Provenance
 
-- Frozen pre-registration files are kept byte-identical to their pinned `prereg_sha256` hashes. Specifically, `evidence/PREREG_SLIDING_WINDOW_KV_MINW_FIX_01.json:8` historically contains `"model_dir": "/mnt/storage/models/gemma-4-E4B-it"`, corresponding to canonical Hugging Face model ID `google/gemma-4-E4B-it`; future preregistrations must record canonical Hugging Face IDs and revision SHAs instead of private local mount paths.
+- Frozen pre-registration files are kept byte-identical to their pinned `prereg_sha256` hashes. Specifically, `evidence/PREREG_SLIDING_WINDOW_KV_MINW_FIX_01.json:8` historically records a private local storage mount path in `"model_dir"`, corresponding to canonical Hugging Face model ID `google/gemma-4-E4B-it`; future preregistrations must record canonical Hugging Face IDs and revision SHAs instead of private local mount paths.
 - `certifies_zero_unknowns: false`.

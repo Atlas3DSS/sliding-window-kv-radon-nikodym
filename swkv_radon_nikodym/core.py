@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import math
 import pathlib
@@ -51,10 +52,36 @@ def score_kv_positions(
 ) -> List[float]:
     """Compute Radon-Nikodym exposure-normalized KV importance scores for all positions."""
     length = len(attn_masses)
-    scores: List[float] = []
-    for pos, mass in enumerate(attn_masses):
-        denom = exp_decay_exposure(length, pos, window=window, tau=tau)
-        scores.append(float(mass) / denom)
+    if length == 0:
+        return []
+    if window is not None and window < 1:
+        raise ValueError("window must be >= 1 or None.")
+    if tau is None or math.isinf(tau):
+        if window is None or window >= length:
+            return [float(mass) / float(length - pos) for pos, mass in enumerate(attn_masses)]
+        sat_end = length - window
+        w_f = float(window)
+        scores = [float(attn_masses[pos]) / w_f for pos in range(sat_end)]
+        scores.extend(float(attn_masses[pos]) / float(length - pos) for pos in range(sat_end, length))
+        return scores
+    if tau <= 0.0:
+        raise ValueError("tau must be strictly positive or None/inf.")
+    r = math.exp(-1.0 / tau)
+    one_minus_r = 1.0 - r
+    if abs(one_minus_r) < 1e-12:
+        return score_kv_positions(attn_masses, window=window, tau=None)
+    if window is None or window >= length:
+        return [
+            float(mass) / ((1.0 - (r ** float(length - pos))) / one_minus_r)
+            for pos, mass in enumerate(attn_masses)
+        ]
+    sat_end = length - window
+    denom_w = (1.0 - (r ** float(window))) / one_minus_r
+    scores = [float(attn_masses[pos]) / denom_w for pos in range(sat_end)]
+    scores.extend(
+        float(attn_masses[pos]) / ((1.0 - (r ** float(length - pos))) / one_minus_r)
+        for pos in range(sat_end, length)
+    )
     return scores
 
 
@@ -72,15 +99,20 @@ def select_top_k_indices(
         return list(range(length))
     if keep_k <= 0:
         return []
-    pinned = set(range(min(protect_sinks, length)))
-    pinned.update(range(max(0, length - protect_recent), length))
+    sinks_end = min(protect_sinks, length)
+    recent_start = max(0, length - protect_recent)
+    pinned = set(range(sinks_end))
+    pinned.update(range(recent_start, length))
     if len(pinned) >= keep_k:
         return sorted(pinned)[:keep_k]
     scores = score_kv_positions(attn_masses, window=window, tau=tau)
-    middle = [i for i in range(length) if i not in pinned]
-    middle.sort(key=lambda i: (-scores[i], i))
-    chosen = pinned.union(middle[: keep_k - len(pinned)])
-    return sorted(chosen)
+    need = keep_k - len(pinned)
+    if sinks_end < recent_start:
+        middle_iter = range(sinks_end, recent_start)
+    else:
+        middle_iter = [i for i in range(length) if i not in pinned]
+    best_mid = heapq.nsmallest(need, middle_iter, key=lambda i: (-scores[i], i))
+    return sorted(pinned.union(best_mid))
 
 
 def verify_bundled_evidence(evidence_dir: pathlib.Path) -> Dict[str, Any]:

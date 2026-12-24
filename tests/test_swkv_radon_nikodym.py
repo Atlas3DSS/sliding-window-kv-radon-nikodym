@@ -47,6 +47,18 @@ class TestSlidingWindowKvRadonNikodym(unittest.TestCase):
         self.assertEqual(kept[:4], [0, 1, 2, 3])
         self.assertEqual(kept[-8:], list(range(56, 64)))
 
+    def test_score_kv_positions_zero_ulp_parity(self) -> None:
+        """Confirm hoisted score_kv_positions matches elementwise exp_decay_exposure at 0-ULP."""
+        masses = [float((i * 17 + 3) % 97 + 1) / 100.0 for i in range(1536)]
+        for window in (None, 512, 2048):
+            for tau in (None, 32.0, 1e15, float("inf")):
+                fast = score_kv_positions(masses, window=window, tau=tau)
+                ref = [
+                    float(m) / exp_decay_exposure(len(masses), i, window=window, tau=tau)
+                    for i, m in enumerate(masses)
+                ]
+                self.assertEqual(fast, ref)
+
     def test_cli_and_bundled_evidence(self) -> None:
         """Confirm CLI runs cleanly and 2/2 bundled live-silicon PREREG SHA pins match."""
         report = verify_bundled_evidence(ROOT / "evidence")

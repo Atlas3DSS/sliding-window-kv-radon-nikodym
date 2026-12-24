@@ -1,0 +1,150 @@
+{
+  "schema": "atlas_phase2_substrate_decomposition/v1",
+  "certifies_zero_unknowns": false,
+  "repo": "sliding-window-kv-radon-nikodym",
+  "t1_commit_sha": "b1f0a0c3ad522cfbf1bf1b04a56f0c0f8a7671b1",
+  "status": "DECOMPOSED_PUSHED_DOWN",
+  "measurement_host": {
+    "cpu": "AMD Ryzen 9 5900XT 16-Core Processor",
+    "runtime": "CPython 3.12 (pure stdlib, 0 third-party deps, 0 GPU)"
+  },
+  "sealed_prereg_files_untouched": [
+    "evidence/PREREG_SLIDING_WINDOW_KV_MINW_FIX_01.json",
+    "evidence/PREREG_SWKV_DECAY_A4_SIMPLEX_RANK_A5_01.json",
+    "evidence/pvft_sliding_window_kv_minw_fix_01_results.json",
+    "evidence/pvft_swkv_decay_a4_simplex_rank_a5_01_results.json"
+  ],
+  "summary": {
+    "tier_distribution": {
+      "T0_VL_EXACT": [
+        "swkv_radon_nikodym/core.py::verify_bundled_evidence",
+        "evidence/*.json",
+        "SHA256SUMS.txt"
+      ],
+      "T1_NGRAM_LUT": [
+        "swkv_radon_nikodym/core.py::score_kv_positions (hoisted constant r and O(1) saturated denom_w cache for j < L - W)"
+      ],
+      "T2_LOW_LEVEL_KERNEL": [
+        "swkv_radon_nikodym/core.py::naive_exposure",
+        "swkv_radon_nikodym/core.py::uniform_sliding_exposure",
+        "swkv_radon_nikodym/core.py::exp_decay_exposure",
+        "swkv_radon_nikodym/core.py::select_top_k_indices",
+        "swkv_radon_nikodym/cli.py::main"
+      ],
+      "T3_MINIMAL_NEURAL_RESIDUAL": []
+    },
+    "neural_residual_toggle_off_parity": "0.0 (zero T3 neural code in package; pure Python stdlib closed-form measure normalizer; full-attention layers window=None, tau=None keep exact 0.0 difference)"
+  },
+  "modules": [
+    {
+      "module": "swkv_radon_nikodym/__init__.py",
+      "tier": "T0_VL_EXACT",
+      "functions": [],
+      "notes": "Static public re-export manifest; zero third-party dependencies."
+    },
+    {
+      "module": "swkv_radon_nikodym/core.py",
+      "tier": "T2_LOW_LEVEL_KERNEL",
+      "pushdown": "Hoisted r = exp(-1/tau) from O(L) to 1 call, cached O(1) saturated denom_w across j < L - W (cutting pow calls from L to min(L, W)), and replaced O(L log L) sort with O(L log k) heapq.nsmallest; 0-ULP bit-exact parity verified",
+      "functions": [
+        {
+          "name": "naive_exposure",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "cost": "O(1) pure stdlib arithmetic",
+          "kill_predicate": "Falsified if result differs from float(length - pos)."
+        },
+        {
+          "name": "uniform_sliding_exposure",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "cost": "O(1) pure stdlib min(W, L - j)",
+          "kill_predicate": "Falsified if full-layer (window=None) deviates from L - j or sliding layer exceeds W."
+        },
+        {
+          "name": "exp_decay_exposure",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "cost": "O(1) closed-form geometric series integral",
+          "kill_predicate": "Falsified if closed-form disagrees with direct geometric sum beyond 1e-9 or fails tau->inf convergence."
+        },
+        {
+          "name": "score_kv_positions",
+          "tier": "T1_NGRAM_LUT",
+          "cost": "O(L) with 1 exp call and min(L, W) pow calls (50x L=4096, W=512, tau=32: 101.135 ms -> 11.085 ms, 9.12x speedup, 0-ULP parity)",
+          "kill_predicate": "Falsified if any element differs by >= 1 ULP from elementwise exp_decay_exposure."
+        },
+        {
+          "name": "select_top_k_indices",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "cost": "O(L + L log k) via heapq.nsmallest (50x L=4096, k=1024: 161.284 ms -> 84.884 ms, 1.90x speedup)",
+          "kill_predicate": "Falsified if returned sorted index list differs from full sort or drops protected sinks/recent tokens."
+        },
+        {
+          "name": "verify_bundled_evidence",
+          "tier": "T0_VL_EXACT",
+          "cost": "O(N) SHA-256 verification of 1:1 PREREG -> results links",
+          "kill_predicate": "Falsified if any prereg_sha256 pin mismatches or certifies_zero_unknowns is not False."
+        }
+      ]
+    },
+    {
+      "module": "swkv_radon_nikodym/cli.py",
+      "tier": "T2_LOW_LEVEL_KERNEL",
+      "functions": [
+        {
+          "name": "main",
+          "tier": "T2_LOW_LEVEL_KERNEL",
+          "cost": "Pure stdlib argparse CLI for audit-evidence and compare",
+          "kill_predicate": "Falsified if audit-evidence fails on bundled vaults or compare probe bias factor diverges."
+        }
+      ]
+    },
+    {
+      "module": "tests/test_swkv_radon_nikodym.py",
+      "tier": "T0_VL_EXACT",
+      "functions": [
+        {
+          "name": "TestSlidingWindowKvRadonNikodym.test_exact_uniform_and_exp_decay_limits",
+          "tier": "T0_VL_EXACT",
+          "cost": "Exact closed-form limit verification",
+          "kill_predicate": "Fails on geometric-sum or tau->inf discrepancy."
+        },
+        {
+          "name": "TestSlidingWindowKvRadonNikodym.test_full_attention_layer_zero_perturbation",
+          "tier": "T0_VL_EXACT",
+          "cost": "0.0 perturbation invariant on full-attention layers",
+          "kill_predicate": "Fails if full-attention score deviates from m / (L - j)."
+        },
+        {
+          "name": "TestSlidingWindowKvRadonNikodym.test_score_kv_positions_zero_ulp_parity",
+          "tier": "T0_VL_EXACT",
+          "cost": "0-ULP bitwise parity check across 12 (window, tau) regimes at L=1536",
+          "kill_predicate": "Fails on any 1-ULP mismatch between hoisted score_kv_positions and elementwise exp_decay_exposure."
+        },
+        {
+          "name": "TestSlidingWindowKvRadonNikodym.test_cli_and_bundled_evidence",
+          "tier": "T0_VL_EXACT",
+          "cost": "CLI execution, 2/2 PREREG SHA pins, PEP-257 docstring and leak hygiene",
+          "kill_predicate": "Fails on SHA mismatch, CLI error, missing docstring, or path leak."
+        }
+      ]
+    }
+  ],
+  "measured_t1_to_t2_deltas": {
+    "score_kv_positions_50x_L4096_W512_tau32_ms": {
+      "t1": 101.135,
+      "t2": 11.085,
+      "speedup": 9.12,
+      "parity": "0-ULP bitwise identical"
+    },
+    "select_top_k_indices_50x_L4096_k1024_ms": {
+      "t1": 161.284,
+      "t2": 84.884,
+      "speedup": 1.9,
+      "parity": "exact sorted index list match"
+    },
+    "crap_scan_warn_count": {
+      "t1": 2,
+      "t2": 0,
+      "note": "Removed verbatim internal mount-path quote from README.md:21 and CENTAUR.md:32 while keeping frozen PREREG JSON byte-identical."
+    }
+  }
+}
